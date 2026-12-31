@@ -6,7 +6,7 @@ Script PowerShell qui lit les réglages de sécurité d'une organisation Microso
 
 *Entreprise et données fictives.*
 
-> Version 0.3, encore en essai. Voir [ce qui a été testé](#ce-qui-a-été-testé) avant de vous fier à un résultat.
+> Version 0.4, encore en essai. Voir [ce qui a été testé](#ce-qui-a-été-testé) avant de vous fier à un résultat.
 
 ## Contrôles
 
@@ -44,7 +44,7 @@ Sans ces modules, les contrôles concernés sont marqués « À vérifier ».
 
 1. Téléchargez le dépôt avec **Code > Download ZIP** et décompressez-le. `Audit-M365.ps1` et `rapport.html` doivent rester dans le même dossier.
 2. Double-cliquez sur `Lancer.cmd`. Windows peut afficher un avertissement, car le fichier vient d'Internet et n'est pas signé.
-3. Connectez-vous dans la page qui s'ouvre. Une autre page peut apparaître pour Exchange, SharePoint et Teams, avec le même compte.
+3. Connectez-vous dans la page qui s'ouvre. Une autre page peut apparaître pour Exchange, SharePoint et Teams, avec le même compte. Elle met parfois une minute à arriver et peut se cacher derrière le navigateur. Celle de SharePoint expire vite : le script en ouvre une seconde si besoin.
 
 Le rapport s'ouvre à la fin. Il est enregistré dans votre dossier Documents.
 
@@ -69,8 +69,9 @@ Il envoie des demandes de lecture à Microsoft, et le nom de vos domaines au DNS
 | Essai | Résultat |
 | --- | --- |
 | Entra ID, Intune, Exchange, SharePoint et Teams sur une organisation d'essai Business Premium | Lecture correcte, avec un compte administrateur général |
-| Double authentification | Rapport de Microsoft encore vide sur l'organisation d'essai, à refaire |
+| Double authentification | Rapport de Microsoft encore vide sur l'organisation d'essai, plus d'un jour après, à refaire |
 | Les 25 contrôles avec des réponses simulées, dans une organisation mal réglée puis bien réglée | Résultats attendus |
+| Compte Lecteur général qui a aussi d'autres rôles, mais ni administrateur général, ni administrateur Exchange, SharePoint ou Teams | Tous les contrôles lisibles, mêmes résultats qu'en administrateur général pour Exchange, SharePoint et Teams |
 | Compte avec le seul rôle Lecteur général | Pas encore essayé |
 | DKIM avec un vrai domaine personnalisé | Pas encore essayé |
 

@@ -38,7 +38,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$Version = '0.3'
+$Version = '0.4'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $Resultats = [ordered]@{}
 
@@ -61,6 +61,7 @@ function Raison($erreur) {
     $m = "$($x.Message)"
     if ($m -match 'RequestFromNonPremiumTenant|NonPremium|premium license') { return 'il faut une licence Entra ID P1.' }
     if ($m -match '^HTTP 403|Forbidden|Authorization_RequestDenied|UnauthorizedAccess|Access.?Denied') { return 'le compte utilisé n''a pas le droit de lire ce réglage.' }
+    if ($m -match 'No valid OAuth') { return 'la page de connexion n''a pas été validée à temps. Relancez le script.' }
     if ($m -match 'is not recognized|n.est pas reconnu') { return 'le compte utilisé n''a pas accès à cette commande.' }
     $m = ($m -replace '\s+', ' ').Trim()
     if ($m.Length -gt 160) { $m = $m.Substring(0, 160) + '…' }
@@ -160,7 +161,12 @@ if ($Service) {
             Import-Module Microsoft.Online.SharePoint.PowerShell -DisableNameChecking -WarningAction SilentlyContinue
             $p = @{ Url = "https://$($ctx.initial)-admin.sharepoint.com" }
             if ((Get-Command Connect-SPOService).Parameters.ContainsKey('UseSystemBrowser')) { $p.ModernAuth = $true; $p.UseSystemBrowser = $true }
-            Connect-SPOService @p
+            # La page de connexion n'est valable que peu de temps : une seconde chance si elle expire
+            try { Connect-SPOService @p } catch {
+                if ("$($_.Exception.Message)" -notmatch 'No valid OAuth') { throw }
+                Write-Host '  La connexion a expiré. Une nouvelle page va s''ouvrir.' -ForegroundColor Yellow
+                Connect-SPOService @p
+            }
             Controle expiration {
                 $j = (Get-SPOTenant).RequireAnonymousLinksExpireInDays
                 if ($null -eq $j) { throw 'réglage absent de la réponse.' }
@@ -468,7 +474,7 @@ Controle conformite {
     $non = @($p | Where-Object complianceState -eq 'noncompliant').deviceName; $flou = @($p | Where-Object complianceState -notin 'compliant', 'noncompliant' | ForEach-Object { "$($_.deviceName), $($_.complianceState)" })
     if ($non) { return Etat cor "$(Pluriel $non.Count 'appareil ne respecte' 'appareils ne respectent') pas les règles, sur $($p.Count)." $non }
     if ($flou) { return Etat man "$(Pluriel $flou.Count 'appareil' 'appareils') sur $($p.Count) dans un état incertain." $flou }
-    Etat ok "$(Pluriel $p.Count 'appareil conforme' 'appareils conformes'). Vérifiez qu'une stratégie leur est bien attribuée."
+    Etat ok "$(Pluriel $p.Count 'appareil conforme' 'appareils conformes'). Vérifiez qu'une stratégie de conformité est bien attribuée."
 }
 Controle bitlocker {
     $p = @(Windows); if (-not $p) { return Etat na $AucunPoste }
@@ -485,7 +491,7 @@ Controle antivirus {
         $m = @(); if (-not $s.malwareProtectionEnabled -or -not $s.realTimeProtectionEnabled) { $m += 'protection désactivée' }; if ($s.signatureUpdateOverdue) { $m += 'signatures anciennes' }
         if ($m) { $pb += "$($x.deviceName), $($m -join ' et ')" }
     }
-    if ($pb) { return Etat cor "$(Pluriel $pb.Count 'ordinateur' 'ordinateurs') sur $($p.Count) mal protégés selon Microsoft Defender." $pb }
+    if ($pb) { return Etat cor "$(Pluriel $pb.Count 'ordinateur' 'ordinateurs') sur $($p.Count) $(if ($pb.Count -gt 1) { 'sont mal protégés' } else { 'est mal protégé' }) selon Microsoft Defender." $pb }
     if ($muets) { return Etat man "$(Pluriel $muets.Count 'ordinateur n''a' 'ordinateurs n''ont') pas envoyé l'état de son antivirus." $muets }
     Etat ok "$(Pluriel $p.Count 'ordinateur protégé' 'ordinateurs protégés'), signatures à jour."
 }
